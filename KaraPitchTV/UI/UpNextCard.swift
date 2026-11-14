@@ -20,6 +20,7 @@ struct UpNextCard: View {
                 Text("Press Select to start now").font(.system(size: 32)).foregroundStyle(Theme.textDim)
             }
             .buttonStyle(.plain)
+            .padding(.top, 40)
         }
         .padding(112)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
