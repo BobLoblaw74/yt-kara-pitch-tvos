@@ -1,6 +1,6 @@
 import Foundation
 
-/// A music genre the TV search can be narrowed to. Its `term` is added to the YouTube query.
+/// A music genre the TV and phone searches can be narrowed to. Its `term` is added to the YouTube query.
 struct Genre: Identifiable, Hashable, Sendable {
     let name: String
     /// Words added to the query; tuned for what finds karaoke versions of that genre.

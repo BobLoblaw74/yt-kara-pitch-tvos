@@ -91,7 +91,13 @@ final class KaraSession {
         Router(
             store: store,
             session: { await self.apiView() },
-            search: { [api] query, addKaraoke in try await SearchService.search(query, addKaraoke: addKaraoke, api: api) },
+            search: { [api] query, addKaraoke, token in
+                let q = SearchService.buildQuery(query, addKaraoke: addKaraoke)
+                return try await SearchPager.batch(from: token) { token in
+                    let group = try await api.search(query: q, continuationToken: token, filter: .default)
+                    return (SearchService.songs(from: group.videos), group.nextPageToken)
+                }
+            },
             webFile: WebFiles.data,
             react: { reaction in await self.react(reaction) }
         )

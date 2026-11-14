@@ -25,6 +25,26 @@ struct MoveRequest: Decodable {
 
 struct SearchResponse: Encodable {
     let results: [SearchResult]
+    /// Pass as `page` for more results; left out when there are no more.
+    var next: String?
+}
+
+/// A genre tile for the phone. Its name is what `/api/search?genre=` takes.
+struct GenreDTO: Encodable {
+    let name: String
+    let emoji: String
+    /// Tile color, as a hue from 0 to 1.
+    let hue: Double
+
+    init(_ genre: Genre) {
+        name = genre.name
+        emoji = genre.emoji
+        hue = genre.hue
+    }
+}
+
+struct GenresResponse: Encodable {
+    let genres: [GenreDTO]
 }
 
 struct UpNextDTO: Encodable {

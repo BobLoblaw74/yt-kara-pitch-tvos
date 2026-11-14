@@ -12,7 +12,8 @@ struct SessionView: Sendable {
 struct Router: Sendable {
     let store: QueueStore
     let session: @Sendable () async -> SessionView
-    let search: @Sendable (_ query: String, _ addKaraoke: Bool) async throws -> [SearchResult]
+    /// One batch of results from `token` (nil for the first), and the token for the batch after.
+    let search: @Sendable (_ query: String, _ addKaraoke: Bool, _ token: String?) async throws -> SearchPager.Page
     /// The bytes of a bundled web file (`index.html`, `app.js`, …), or nil.
     let webFile: @Sendable (_ path: String) -> Data?
     /// Plays an audience reaction on the TV.
@@ -43,6 +44,8 @@ struct Router: Sendable {
             return await state(request)
         case ("GET", 1) where api[0] == "search":
             return await search(request)
+        case ("GET", 1) where api[0] == "genres":
+            return json(200, GenresResponse(genres: Genre.all.map(GenreDTO.init)))
         case ("POST", 1) where api[0] == "queue":
             return await add(request)
         case ("PATCH", 2) where api[0] == "queue":
@@ -90,10 +93,15 @@ struct Router: Sendable {
     }
 
     private func search(_ request: HTTPRequest) async -> HTTPResponse {
-        let query = (request.query["q"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // A `genre` (by name, from `/api/genres`) narrows the search, or is the search when no `q`.
+        let genre = request.query["genre"].flatMap { name in Genre.all.first { $0.name == name } }
+        let query = SearchService.withGenre(request.query["q"] ?? "", genre)
         guard !query.isEmpty else { return json(400, ErrorResponse(error: "Type something to search for")) }
         do {
-            return json(200, SearchResponse(results: try await search(query, request.query["karaoke"] != "0")))
+            // `page` is the `next` of the previous reply; a reply without `next` is the last.
+            let token = request.query["page"].flatMap { $0.isEmpty ? nil : $0 }
+            let batch = try await search(query, request.query["karaoke"] != "0", token)
+            return json(200, SearchResponse(results: batch.results, next: batch.next))
         } catch {
             Logger.server.error("search failed for '\(query, privacy: .public)': \(String(describing: error), privacy: .public)")
             return json(502, ErrorResponse(error: "YouTube search failed"))

@@ -39,9 +39,11 @@ struct RouterTests {
             router = Router(
                 store: store,
                 session: { SessionView(phase: phase.phase, player: PlayerSnapshot(positionMs: 1500, durationMs: 200_000, key: 2)) },
-                search: { query, karaoke in
+                search: { query, karaoke, token in
                     if searchFails { throw Failed() }
-                    return [SearchResult(url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "\(query) \(karaoke)", durationSec: 212)]
+                    // Two batches: the first says where the second starts.
+                    let title = token.map { "\(query) \(karaoke) page \($0)" } ?? "\(query) \(karaoke)"
+                    return ([SearchResult(url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: title, durationSec: 212)], token == nil ? "p2" : nil)
                 },
                 webFile: { $0 == "index.html" ? Data("<html>".utf8) : $0 == "app.js" ? Data("js".utf8) : nil },
                 react: { reaction in reactions.append(reaction) }
@@ -172,12 +174,35 @@ struct RouterTests {
         #expect(results.first?["title"] as? String == "abba false")
         #expect(results.first?["durationSec"] as? Int == 212)
         #expect(results.first?["channel"] == nil)
+        #expect(r["next"] as? String == "p2")
+        let more = try object(await f.send("GET", "/api/search?q=abba&karaoke=0&page=p2"))
+        #expect((more["results"] as? [[String: Any]])?.first?["title"] as? String == "abba false page p2")
+        #expect(more["next"] == nil)
         #expect(try object(await f.send("GET", "/api/search?q=abba"))["results"].map { ($0 as? [[String: Any]])?.first?["title"] as? String } == "abba true")
 
         let empty = await f.send("GET", "/api/search?q=%20")
         #expect(empty.status == 400)
         #expect(try object(empty)["error"] as? String == "Type something to search for")
         #expect(await Fixture(searchFails: true).send("GET", "/api/search?q=abba").status == 502)
+    }
+
+    @Test func genres() async throws {
+        let f = Fixture()
+        let genres = try #require(try object(await f.send("GET", "/api/genres"))["genres"] as? [[String: Any]])
+        #expect(genres.count == Genre.all.count)
+        #expect(genres.first?["name"] as? String == "Pop")
+        #expect(genres.first?["emoji"] as? String == "🎤")
+        #expect(genres.first?["hue"] as? Double == 0.92)
+
+        let title = { (target: String) in
+            try (self.object(await f.send("GET", target))["results"] as? [[String: Any]])?.first?["title"] as? String
+        }
+        #expect(try await title("/api/search?q=abba&genre=Disney&karaoke=0") == "abba disney false")
+        #expect(try await title("/api/search?genre=Rock") == "rock true")
+        #expect(try await title("/api/search?q=%20&genre=R%26B") == "r&b soul true")
+        // An unknown genre is ignored.
+        #expect(try await title("/api/search?q=abba&genre=Polka") == "abba true")
+        #expect(await f.send("GET", "/api/search?genre=Polka").status == 400)
     }
 
     @Test func reactions() async {

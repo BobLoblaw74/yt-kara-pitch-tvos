@@ -24,28 +24,9 @@
       <p class="dim small">Used for songs you add from search or from a link.</p>
     </section>
 
-    <section class="card search">
-      <h2>Search YouTube</h2>
-      <form id="searchForm" class="search-row" autocomplete="off">
-        <input id="q" type="search" enterkeyhint="search" placeholder="Song or artist">
-        <button type="submit" class="ghost">Search</button>
-      </form>
-      <label class="check"><input id="karaoke" type="checkbox" checked> Add “karaoke” to the search</label>
-      <p id="searchStatus" class="dim small" hidden></p>
-      <ul id="results" class="results"></ul>
-      <p class="dim small">Results are added with your name above and the key below.</p>
-    </section>
-
     <form id="add" class="card add" autocomplete="off">
       <h2>Key, or paste a link</h2>
-      <label class="field">
-        <span>YouTube link</span>
-        <div class="paste-row">
-          <input id="url" type="url" inputmode="url" placeholder="https://youtu.be/…">
-          <button type="button" id="paste" class="ghost" hidden>Paste</button>
-        </div>
-      </label>
-      <div class="field">
+      <div class="key-row">
         <span>Key</span>
         <div class="stepper" data-for="addKey">
           <button type="button" data-step="-1" aria-label="Lower key">−</button>
@@ -53,8 +34,12 @@
           <button type="button" data-step="1" aria-label="Raise key">+</button>
         </div>
       </div>
+      <div class="paste-row">
+        <input id="url" type="url" inputmode="url" placeholder="YouTube link" aria-label="YouTube link">
+        <button type="button" id="paste" class="ghost" hidden>Paste</button>
+        <button type="submit" class="add-link" id="addBtn">Add</button>
+      </div>
       <p id="addError" class="error" hidden></p>
-      <button type="submit" class="primary" id="addBtn">Add to queue</button>
     </form>
 
     <section id="now" class="card now" hidden>
@@ -75,6 +60,21 @@
       <p id="upnext" class="upnext" hidden></p>
       <ol id="queue" class="queue"></ol>
       <p id="empty" class="dim empty">The queue is empty. Add the first song!</p>
+    </section>
+
+    <section class="card search">
+      <h2>Search YouTube</h2>
+      <form id="searchForm" class="search-row" autocomplete="off">
+        <input id="q" type="search" enterkeyhint="search" placeholder="Song or artist">
+        <button type="submit" class="ghost">Search</button>
+      </form>
+      <div id="genres" class="genres" role="group" aria-label="Genres" hidden></div>
+      <label class="check"><input id="karaoke" type="checkbox" checked> Add “karaoke” to the search</label>
+      <p class="dim small">Results are added with your name and the key above.</p>
+      <p id="searchStatus" class="dim small" hidden></p>
+      <ul id="results" class="results"></ul>
+      <div id="resultsEnd" aria-hidden="true"></div>
+      <p id="moreResults" class="dim small more" hidden></p>
     </section>
   </main>
 

@@ -201,6 +201,13 @@ The same as Android §4.5:
   - `DELETE /api/queue/{id}`
 
   The same status codes and JSON field names, CORS open to any origin, and no authentication.
+
+  TV-only additions: `GET /api/genres` lists the search genre tiles (`name`, `emoji`, `hue`), and
+  `/api/search` takes an optional `genre` (a name from that list) that narrows the search the
+  same way the TV's tiles do, or is the whole search when `q` is empty. `/api/search` replies
+  also carry `next` while there are more results; passing it back as `page` gets the next batch
+  (at least 15 songs where YouTube has them, fetching extra pages like the TV's search does). The
+  phone loads it when its result list is scrolled to the bottom and drops songs it already has.
 - **Server:** a small HTTP/1.1 server written in the app on **Network.framework `NWListener`**
   (TCP, port 8080). It handles request parsing (request line, headers, `Content-Length` body),
   routing, JSON through `Codable`, static files and CORS preflight. Connections are short-lived,

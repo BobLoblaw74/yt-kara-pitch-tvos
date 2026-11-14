@@ -89,7 +89,7 @@ $("add").addEventListener("submit", async (e) => {
     $("url").value = "";
     setStepper($("addKey"), 0);
     btn.textContent = "Added ✓";
-    setTimeout(() => (btn.textContent = "Add to queue"), 1500);
+    setTimeout(() => (btn.textContent = "Add"), 1500);
   } catch (ex) {
     err.textContent = ex.message;
     err.hidden = false;
@@ -100,25 +100,122 @@ $("add").addEventListener("submit", async (e) => {
 });
 
 // ---------- search ----------
-$("searchForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
+// The picked genre tile's name, or null. Like on the TV, it narrows what's typed, or is the whole
+// search when nothing is typed; tapping the picked tile again clears it.
+let genre = null;
+// Only the latest search may show its results.
+let searchSeq = 0;
+// The shown search, for loading more of it as the list is scrolled to the bottom, like on the TV:
+// its parameters, the server's token for the next batch (null when there's no more), and the
+// songs already shown, since a batch can repeat some.
+let search = null;
+let loadingMore = false;
+
+async function runSearch() {
   const q = $("q").value.trim();
-  if (!q) return;
-  $("q").blur();
   const status = $("searchStatus");
+  const seq = ++searchSeq;
+  search = null;
+  $("results").replaceChildren();
+  $("moreResults").hidden = true;
+  if (!q && !genre) { status.hidden = true; return; }
   status.hidden = false;
   status.textContent = "Searching…";
-  $("results").replaceChildren();
   try {
-    const karaoke = $("karaoke").checked ? 1 : 0;
-    const { results } = await api("GET", `/api/search?q=${encodeURIComponent(q)}&karaoke=${karaoke}`);
+    const params = new URLSearchParams({ q, karaoke: $("karaoke").checked ? 1 : 0 });
+    if (genre) params.set("genre", genre);
+    const { results, next } = await api("GET", `/api/search?${params}`);
+    if (seq !== searchSeq) return;
     status.hidden = results.length > 0;
     status.textContent = "No songs found. Try different words.";
-    $("results").replaceChildren(...results.map(resultRow));
+    search = { seq, params, next: next || null, seen: new Set() };
+    showResults(results);
   } catch (ex) {
-    status.textContent = ex.message;
+    if (seq === searchSeq) status.textContent = ex.message;
   }
+}
+
+/// Appends the songs not shown yet, and returns how many that was.
+function showResults(results) {
+  const fresh = results.filter((r) => !search.seen.has(r.url));
+  fresh.forEach((r) => search.seen.add(r.url));
+  $("results").append(...fresh.map(resultRow));
+  watchForMore();
+  return fresh.length;
+}
+
+async function loadMore() {
+  if (!search?.next || loadingMore) return;
+  const s = search;
+  const more = $("moreResults");
+  loadingMore = true;
+  more.hidden = false;
+  more.textContent = "Loading more…";
+  try {
+    const params = new URLSearchParams(s.params);
+    params.set("page", s.next);
+    const { results, next } = await api("GET", `/api/search?${params}`);
+    if (s !== search) return;
+    s.next = next || null;
+    // A batch with nothing new means YouTube is going in circles: stop there.
+    if (showResults(results) === 0) s.next = null;
+    more.hidden = true;
+  } catch {
+    // What's shown stays; scrolling back to the bottom retries.
+    if (s === search) more.textContent = "Couldn't load more. Scroll to try again.";
+  } finally {
+    loadingMore = false;
+    if (s === search) watchForMore();
+  }
+}
+
+// Loads more once the bottom of the results comes within a screen of view.
+const moreObserver = new IntersectionObserver((entries) => {
+  if (entries.some((e) => e.isIntersecting)) loadMore();
+}, { rootMargin: "0px 0px 100% 0px" });
+
+/// (Re)starts watching the bottom of the results. Observing again reports at once, so a batch
+/// too short to push the bottom out of view still leads to the next.
+function watchForMore() {
+  moreObserver.disconnect();
+  if (search?.next && !loadingMore) moreObserver.observe($("resultsEnd"));
+}
+
+$("searchForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!$("q").value.trim() && !genre) { $("q").focus(); return; }
+  $("q").blur();
+  runSearch();
 });
+
+function genreTile(g) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "genre";
+  b.dataset.name = g.name;
+  b.setAttribute("aria-pressed", "false");
+  const h = Math.round(g.hue * 360);
+  b.style.background = `linear-gradient(135deg, hsl(${h} 62% 48%), hsl(${h} 70% 28%))`;
+  const emoji = document.createElement("span");
+  emoji.setAttribute("aria-hidden", "true");
+  emoji.textContent = g.emoji;
+  b.append(emoji, g.name);
+  b.addEventListener("click", () => {
+    genre = genre === g.name ? null : g.name;
+    document.querySelectorAll(".genre").forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.name === genre)));
+    $("q").blur();
+    runSearch();
+  });
+  return b;
+}
+
+(async () => {
+  try {
+    const { genres } = await api("GET", "/api/genres");
+    $("genres").replaceChildren(...genres.map(genreTile));
+    $("genres").hidden = genres.length === 0;
+  } catch {} // No tiles; typed search still works.
+})();
 
 function resultRow(r) {
   const li = $("result").content.firstElementChild.cloneNode(true);
