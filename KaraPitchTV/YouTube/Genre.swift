@@ -23,7 +23,7 @@ struct Genre: Identifiable, Hashable, Sendable {
         Genre(name: "Latin", term: "latin", emoji: "💃", hue: 0.04),
         Genre(name: "K-Pop", term: "k-pop", emoji: "🌟", hue: 0.88),
         Genre(name: "Jazz", term: "jazz standards", emoji: "🎺", hue: 0.12),
-        Genre(name: "Reggae", term: "reggae", emoji: "🌴", hue: 0.3),
+        Genre(name: "Duets", term: "duet", emoji: "👫", hue: 0.3),
     ]
 }
 
