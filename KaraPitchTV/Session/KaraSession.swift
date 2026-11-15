@@ -99,7 +99,8 @@ final class KaraSession {
                 }
             },
             webFile: WebFiles.data,
-            react: { reaction in await self.react(reaction) }
+            react: { reaction in await self.react(reaction) },
+            skip: { id in await self.skipFromPhone(id: id) }
         )
     }
 
@@ -126,6 +127,14 @@ final class KaraSession {
     func skip(notice: String) {
         notify(notice)
         player.skip()
+    }
+
+    /// Skip from a phone. It names the song it means, so a skip confirmed just as that song ended
+    /// doesn't skip the next one; false when that song isn't the one playing.
+    func skipFromPhone(id: String) -> Bool {
+        guard case let .playing(entry) = phase, entry.id == id else { return false }
+        skip(notice: "Skipped")
+        return true
     }
 
     /// A TV search that loads its results a batch at a time.

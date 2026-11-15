@@ -19,6 +19,11 @@ struct UpdateRequest: Decodable {
     var key: Int?
 }
 
+/// Skips the song playing, if it's still the one with this entry id.
+struct SkipRequest: Decodable {
+    let id: String
+}
+
 struct MoveRequest: Decodable {
     let index: Int
 }

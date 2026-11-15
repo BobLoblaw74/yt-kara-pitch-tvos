@@ -249,6 +249,8 @@ function render() {
   const { nowPlaying, player, queue, phase, upNext } = state;
 
   $("now").hidden = !nowPlaying;
+  // The song asked about ended while the skip dialog was open: nothing to skip anymore.
+  if (skipping && nowPlaying?.id !== skipping) $("skipDialog").close();
   if (nowPlaying) {
     $("nowThumb").src = nowPlaying.thumb || "";
     $("nowSinger").textContent = nowPlaying.singer || "Someone";
@@ -296,6 +298,27 @@ function row(e, i, n) {
   li.querySelector(".edit").onclick = () => openEdit(e);
   return li;
 }
+
+// ---------- skip ----------
+// The song the open skip dialog is about; the TV only skips it if it's still the one playing.
+let skipping = null;
+
+$("skip").addEventListener("click", () => {
+  const e = state?.nowPlaying;
+  if (!e) return;
+  skipping = e.id;
+  $("skipDialog").returnValue = "";
+  $("skipWhat").textContent = `${e.singer || "Someone"} · “${e.title}”`;
+  $("skipDialog").showModal();
+});
+
+$("skipDialog").addEventListener("close", () => {
+  if ($("skipDialog").returnValue === "skip" && skipping) {
+    const id = skipping;
+    act(() => api("POST", "/api/skip", { id }));
+  }
+  skipping = null;
+});
 
 // ---------- edit ----------
 function openEdit(e) {

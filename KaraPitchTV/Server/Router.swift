@@ -8,7 +8,8 @@ struct SessionView: Sendable {
 }
 
 /// Routes one request to the queue, the session and the bundled web UI, answering exactly as the
-/// Android app's Ktor server does. `POST /api/react/{reaction}` is TV-only.
+/// Android app's Ktor server does. `POST /api/react/{reaction}` and
+/// `POST /api/skip` are TV-only.
 struct Router: Sendable {
     let store: QueueStore
     let session: @Sendable () async -> SessionView
@@ -18,6 +19,8 @@ struct Router: Sendable {
     let webFile: @Sendable (_ path: String) -> Data?
     /// Plays an audience reaction on the TV.
     var react: @Sendable (Reaction) async -> Void = { _ in }
+    /// Skips the song with this entry id if it's the one playing; false if it isn't.
+    var skip: @Sendable (_ id: String) async -> Bool = { _ in false }
 
     func handle(_ request: HTTPRequest) async -> HTTPResponse {
         var response = await route(request)
@@ -57,6 +60,9 @@ struct Router: Sendable {
             return await store.move(id: api[1], to: body.index) ? HTTPResponse(status: 204) : notFound()
         case ("DELETE", 2) where api[0] == "queue":
             return await store.remove(id: api[1]) ? HTTPResponse(status: 204) : notFound()
+        case ("POST", 1) where api[0] == "skip":
+            guard let body = decode(SkipRequest.self, request) else { return badRequest() }
+            return await skip(body.id) ? HTTPResponse(status: 204) : json(409, ErrorResponse(error: "That song isn't playing anymore"))
         case ("POST", 2) where api[0] == "react":
             guard let reaction = Reaction(rawValue: api[1]) else { return notFound() }
             await react(reaction)

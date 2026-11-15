@@ -46,7 +46,12 @@ struct RouterTests {
                     return ([SearchResult(url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: title, durationSec: 212)], token == nil ? "p2" : nil)
                 },
                 webFile: { $0 == "index.html" ? Data("<html>".utf8) : $0 == "app.js" ? Data("js".utf8) : nil },
-                react: { reaction in reactions.append(reaction) }
+                react: { reaction in reactions.append(reaction) },
+                skip: { id in
+                    guard case let .playing(entry) = phase.phase, entry.id == id else { return false }
+                    phase.phase = .idle
+                    return true
+                }
             )
         }
 
@@ -203,6 +208,19 @@ struct RouterTests {
         // An unknown genre is ignored.
         #expect(try await title("/api/search?q=abba&genre=Polka") == "abba true")
         #expect(await f.send("GET", "/api/search?genre=Polka").status == 400)
+    }
+
+    @Test func skipOnlyTheSongNamed() async throws {
+        let f = Fixture()
+        let entry = try await f.store.add(url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", singer: "Ana", key: 0, meta: nil)
+        f.phase.phase = .playing(entry)
+        let stale = await f.send("POST", "/api/skip", json: #"{"id":"other"}"#)
+        #expect(stale.status == 409)
+        #expect(try object(stale)["error"] as? String == "That song isn't playing anymore")
+        #expect(await f.send("POST", "/api/skip", json: "{}").status == 400)
+        #expect(await f.send("POST", "/api/skip", json: #"{"id":"\#(entry.id)"}"#).status == 204)
+        #expect(f.phase.phase == .idle)
+        #expect(await f.send("POST", "/api/skip", json: #"{"id":"\#(entry.id)"}"#).status == 409)
     }
 
     @Test func reactions() async {

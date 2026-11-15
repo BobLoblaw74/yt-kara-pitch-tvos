@@ -208,6 +208,9 @@ The same as Android §4.5:
   also carry `next` while there are more results; passing it back as `page` gets the next batch
   (at least 15 songs where YouTube has them, fetching extra pages like the TV's search does). The
   phone loads it when its result list is scrolled to the bottom and drops songs it already has.
+  `POST /api/skip` with `{"id": …}` skips the song playing if it's that entry (204), or answers
+  409 when that song has already ended; the phone's Now singing card has a Skip button that asks
+  to confirm first.
 - **Server:** a small HTTP/1.1 server written in the app on **Network.framework `NWListener`**
   (TCP, port 8080). It handles request parsing (request line, headers, `Content-Length` body),
   routing, JSON through `Codable`, static files and CORS preflight. Connections are short-lived,

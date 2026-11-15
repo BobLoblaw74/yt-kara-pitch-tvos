@@ -43,7 +43,10 @@
     </form>
 
     <section id="now" class="card now" hidden>
-      <h2>Now singing</h2>
+      <div class="now-head">
+        <h2>Now singing</h2>
+        <button type="button" id="skip" class="ghost skip"><span aria-hidden="true">⏭</span> Skip</button>
+      </div>
       <div class="now-body">
         <img id="nowThumb" alt="">
         <div class="now-text">
@@ -136,6 +139,18 @@
       <div class="dialog-actions">
         <button value="cancel" class="ghost">Cancel</button>
         <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="skipDialog">
+    <form method="dialog">
+      <h2>Skip this song?</h2>
+      <p id="skipWhat" class="skip-what"></p>
+      <p class="dim small">It stops on the TV and the next song starts.</p>
+      <div class="dialog-actions">
+        <button value="cancel" class="ghost">Keep singing</button>
+        <button value="skip" class="danger">Skip</button>
       </div>
     </form>
   </dialog>
