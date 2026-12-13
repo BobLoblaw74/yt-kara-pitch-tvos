@@ -45,7 +45,10 @@
     <section id="now" class="card now" hidden>
       <div class="now-head">
         <h2>Now singing</h2>
-        <button type="button" id="skip" class="ghost skip"><span aria-hidden="true">⏭</span> Skip</button>
+        <div class="now-buttons">
+          <button type="button" id="nowFav" class="fav" aria-pressed="false" aria-label="Save to my favorites">♡</button>
+          <button type="button" id="skip" class="ghost skip"><span aria-hidden="true">⏭</span> Skip</button>
+        </div>
       </div>
       <div class="now-body">
         <img id="nowThumb" alt="">
@@ -66,7 +69,10 @@
     </section>
 
     <section class="card search">
-      <h2>Search YouTube</h2>
+      <div class="search-head">
+        <h2>Search YouTube</h2>
+        <button type="button" id="favOpen" class="ghost fav-open"><span aria-hidden="true">&#x2665;&#xFE0E;</span> My favorites<span id="favCount"></span></button>
+      </div>
       <form id="searchForm" class="search-row" autocomplete="off">
         <input id="q" type="search" enterkeyhint="search" placeholder="Song or artist">
         <button type="submit" class="ghost">Search</button>
@@ -95,7 +101,10 @@
 
   <template id="result">
     <li class="result">
-      <img class="thumb" alt="">
+      <div class="thumb-box">
+        <img class="thumb" alt="">
+        <button class="fav" aria-pressed="false" aria-label="Save to my favorites">♡</button>
+      </div>
       <div class="info">
         <div class="title"></div>
         <div class="meta"><span class="channel"></span><span class="chip len"></span></div>
@@ -142,6 +151,26 @@
       </div>
     </form>
   </dialog>
+
+  <dialog id="favDialog" class="fav-dialog" aria-labelledby="favTitle">
+    <div class="fav-dialog-head">
+      <h2 id="favTitle">My favorites</h2>
+      <button type="button" id="favClose" class="icon" aria-label="Close">✕</button>
+    </div>
+    <p id="favHint" class="dim small"></p>
+    <ul id="favList" class="fav-list"></ul>
+  </dialog>
+
+  <template id="favRow">
+    <li class="fav-row">
+      <div class="info">
+        <div class="title"></div>
+        <div class="meta"><span class="channel"></span><span class="chip len"></span></div>
+      </div>
+      <button class="fav" aria-pressed="true" aria-label="Remove from my favorites">♡</button>
+      <button class="add-result">Add</button>
+    </li>
+  </template>
 
   <dialog id="skipDialog">
     <form method="dialog">

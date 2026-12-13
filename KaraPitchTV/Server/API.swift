@@ -19,6 +19,21 @@ struct UpdateRequest: Decodable {
     var key: Int?
 }
 
+/// Saves a song to a singer's favorites; the song's fields are those of a search result.
+struct FavoriteRequest: Decodable {
+    let singer: String
+    let url: String
+    let title: String
+    var channel: String?
+    var thumb: String?
+    var durationSec: Int64?
+}
+
+/// A singer's favorites, newest first.
+struct FavoritesResponse: Encodable {
+    let favorites: [SearchResult]
+}
+
 /// Skips the song playing, if it's still the one with this entry id.
 struct SkipRequest: Decodable {
     let id: String

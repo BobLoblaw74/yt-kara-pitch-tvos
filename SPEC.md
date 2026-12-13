@@ -211,6 +211,15 @@ The same as Android §4.5:
   `POST /api/skip` with `{"id": …}` skips the song playing if it's that entry (204), or answers
   409 when that song has already ended; the phone's Now singing card has a Skip button that asks
   to confirm first.
+- **Favorites:** each singer's saved songs, kept on the TV (UserDefaults, under ~400 KB; at most
+  200 songs a singer; the lists changed longest ago are dropped first) and filed under the singer
+  name, compared without case or extra spaces. No accounts: anyone typing a name sees that list.
+  `GET /api/favorites?singer=` lists them newest first; `POST /api/favorites` with `singer`, `url`,
+  `title` and the optional search-result fields saves one (moving it to the top if saved);
+  `DELETE /api/favorites?singer=&url=` removes one. Each answers `{"favorites": [...]}`. The phone
+  has a ♡ on each search result and on Now singing, and a "My favorites" button in the search
+  card's heading that opens the list (titles only, no thumbnails) in a dialog. It follows the
+  name in "Who's singing?".
 - **Server:** a small HTTP/1.1 server written in the app on **Network.framework `NWListener`**
   (TCP, port 8080). It handles request parsing (request line, headers, `Content-Length` body),
   routing, JSON through `Codable`, static files and CORS preflight. Connections are short-lived,
@@ -234,7 +243,7 @@ The same rules as Android §5, ported to Swift:
   entry removed while resolving stays removed.
 - **Events:** an `added: AsyncStream<QueueEntry>` fires once for each entry when it becomes READY.
 - **Playing:** `startNext()`, `finishNowPlaying()`, `requeueNowPlaying()`.
-- **Persistence:** none. The queue lives in memory only.
+- **Persistence:** none for the queue, which lives in memory only. Singers' favorites are kept (see 6.5).
 
 ---
 

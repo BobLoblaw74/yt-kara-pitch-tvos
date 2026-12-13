@@ -63,6 +63,12 @@ try { singerInput.value = localStorage.getItem("singer") || ""; } catch {}
 singerInput.addEventListener("change", () => {
   try { localStorage.setItem("singer", singerInput.value.trim()); } catch {}
 });
+// The favorites shown are the typed name's; they follow the name as it's typed.
+let favTimer = null;
+singerInput.addEventListener("input", () => {
+  clearTimeout(favTimer);
+  favTimer = setTimeout(loadFavorites, 400);
+});
 
 if (navigator.clipboard?.readText) {
   $("paste").hidden = false;
@@ -224,25 +230,132 @@ function resultRow(r) {
   li.querySelector(".title").textContent = r.title;
   li.querySelector(".channel").textContent = r.channel || "";
   li.querySelector(".len").textContent = r.durationSec ? time(r.durationSec * 1000) : "";
+  const fav = li.querySelector(".fav");
+  fav.dataset.url = r.url;
+  fav.onclick = () => toggleFavorite(r, fav);
+  syncHeart(fav);
   const btn = li.querySelector(".add-result");
-  btn.onclick = async () => {
-    btn.disabled = true;
-    try {
-      const singer = singerInput.value.trim();
-      try { localStorage.setItem("singer", singer); } catch {}
-      await api("POST", "/api/queue", {
-        url: r.url, title: r.title, channel: r.channel, thumb: r.thumb, durationSec: r.durationSec,
-        singer, key: Number($("addKey").dataset.value),
-      });
-      btn.textContent = "Added ✓";
-    } catch (ex) {
-      btn.disabled = false;
-      alert(ex.message);
-    }
-    refresh();
-  };
+  btn.onclick = () => addSong(r, btn);
   return li;
 }
+
+/// Queues a search result or favorite with the name and key above.
+async function addSong(r, btn) {
+  btn.disabled = true;
+  try {
+    const singer = singerInput.value.trim();
+    try { localStorage.setItem("singer", singer); } catch {}
+    await api("POST", "/api/queue", {
+      url: r.url, title: r.title, channel: r.channel, thumb: r.thumb, durationSec: r.durationSec,
+      singer, key: Number($("addKey").dataset.value),
+    });
+    btn.textContent = "Added ✓";
+  } catch (ex) {
+    btn.disabled = false;
+    alert(ex.message);
+  }
+  refresh();
+}
+
+// ---------- favorites ----------
+// Kept on the TV under the singer's name, so they last between parties and across phones.
+// The list opens in a dialog from the search card's heading, leaving the page to search.
+let favs = [];
+let favUrls = new Set();
+// The name `favs` belongs to (trimmed).
+let favsFor = "";
+let favSeq = 0;
+
+async function loadFavorites() {
+  const singer = singerInput.value.trim();
+  const seq = ++favSeq;
+  if (!singer) { setFavorites("", []); return; }
+  try {
+    const { favorites } = await api("GET", `/api/favorites?singer=${encodeURIComponent(singer)}`);
+    if (seq === favSeq) setFavorites(singer, favorites);
+  } catch {} // Keeps what's shown; the next load tries again.
+}
+
+function setFavorites(singer, list) {
+  favsFor = singer;
+  favs = list;
+  favUrls = new Set(list.map((f) => f.url));
+  renderFavorites();
+  document.querySelectorAll(".fav[data-url]").forEach(syncHeart);
+}
+
+function renderFavorites() {
+  $("favCount").textContent = favs.length ? ` · ${favs.length}` : "";
+  $("favTitle").textContent = favsFor ? `${favsFor}'s favorites` : "My favorites";
+  const hint = $("favHint");
+  hint.hidden = favs.length > 0;
+  hint.textContent = favsFor
+    ? "None yet. Tap ♡ on a search result or on Now singing to save a song here."
+    : "Type your name in “Who's singing?” first. Favorites are saved under it.";
+  $("favList").replaceChildren(...favs.map(favRow));
+}
+
+/// A favorite in the dialog: just the words, no thumbnail.
+function favRow(f) {
+  const li = $("favRow").content.firstElementChild.cloneNode(true);
+  li.querySelector(".title").textContent = f.title;
+  li.querySelector(".channel").textContent = f.channel || "";
+  const len = li.querySelector(".len");
+  if (f.durationSec) len.textContent = time(f.durationSec * 1000); else len.remove();
+  const fav = li.querySelector(".fav");
+  fav.dataset.url = f.url;
+  fav.onclick = () => toggleFavorite(f, fav);
+  syncHeart(fav);
+  const btn = li.querySelector(".add-result");
+  btn.onclick = () => addSong(f, btn);
+  return li;
+}
+
+$("favOpen").addEventListener("click", () => {
+  loadFavorites(); // Another phone may have changed them.
+  $("favDialog").showModal();
+});
+$("favClose").addEventListener("click", () => $("favDialog").close());
+// A tap on the dimmed page around the dialog closes it.
+$("favDialog").addEventListener("click", (e) => { if (e.target === $("favDialog")) $("favDialog").close(); });
+
+function syncHeart(button) {
+  const on = favUrls.has(button.dataset.url);
+  button.textContent = on ? "\u2665\uFE0E" : "\u2661"; // ♥ as text, not the red emoji
+  button.setAttribute("aria-pressed", String(on));
+  button.setAttribute("aria-label", on ? "Remove from my favorites" : "Save to my favorites");
+}
+
+async function toggleFavorite(song, button) {
+  const singer = singerInput.value.trim();
+  if (!singer) {
+    alert("Type your name in “Who's singing?” first, so your favorites are saved under it.");
+    singerInput.focus();
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { favorites } = favUrls.has(song.url)
+      ? await api("DELETE", `/api/favorites?singer=${encodeURIComponent(singer)}&url=${encodeURIComponent(song.url)}`)
+      : await api("POST", "/api/favorites", {
+        singer, url: song.url, title: song.title, channel: song.channel, thumb: song.thumb, durationSec: song.durationSec,
+      });
+    ++favSeq; // Anything still loading is older than this.
+    setFavorites(singer, favorites);
+  } catch (ex) {
+    alert(ex.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// The song playing, as a favorite.
+const nowSong = (e) => ({ url: e.url, title: e.title, channel: e.uploader, thumb: e.thumb, durationSec: e.durationSec });
+$("nowFav").addEventListener("click", () => {
+  if (state?.nowPlaying) toggleFavorite(nowSong(state.nowPlaying), $("nowFav"));
+});
+
+loadFavorites();
 
 // ---------- render ----------
 function render() {
@@ -255,6 +368,8 @@ function render() {
     $("nowThumb").src = nowPlaying.thumb || "";
     $("nowSinger").textContent = nowPlaying.singer || "Someone";
     $("nowTitle").textContent = nowPlaying.title;
+    $("nowFav").dataset.url = nowPlaying.url;
+    syncHeart($("nowFav"));
     const pos = player?.positionMs || 0, dur = player?.durationMs || 0;
     $("nowBar").style.width = dur ? `${(100 * pos) / dur}%` : "0";
     const key = player?.key ?? nowPlaying.presetKey;
@@ -342,7 +457,11 @@ $("editDialog").addEventListener("close", () => {
 
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  refresh();
+  loadFavorites(); // Another phone may have changed them.
+});
 
 // ---------- reactions ----------
 // The four buttons sit behind a Reactions button so they aren't pressed by accident, and fold

@@ -23,6 +23,8 @@ final class KaraSession {
     static let maxFloaters = 36
 
     let store: QueueStore
+    /// Singers' saved songs, kept between launches.
+    let favorites = FavoritesStore.persisted()
     let player = KaraPlayer()
     let reactions = ReactionPlayer()
     private(set) var phase = Phase.idle
@@ -100,7 +102,8 @@ final class KaraSession {
             },
             webFile: WebFiles.data,
             react: { reaction in await self.react(reaction) },
-            skip: { id in await self.skipFromPhone(id: id) }
+            skip: { id in await self.skipFromPhone(id: id) },
+            favorites: favorites
         )
     }
 

@@ -223,6 +223,30 @@ struct RouterTests {
         #expect(await f.send("POST", "/api/skip", json: #"{"id":"\#(entry.id)"}"#).status == 409)
     }
 
+    @Test func favorites() async throws {
+        let f = Fixture()
+        let list = { (response: HTTPResponse) throws -> [String] in
+            try #require(try self.object(response)["favorites"] as? [[String: Any]]).compactMap { $0["title"] as? String }
+        }
+        #expect(try list(await f.send("GET", "/api/favorites?singer=Ana")) == [])
+        let saved = await f.send("POST", "/api/favorites", json: #"{"singer":"Ana","url":"https://youtu.be/dQw4w9WgXcQ","title":" Dancing Queen ","durationSec":230}"#)
+        #expect(saved.status == 200)
+        #expect(try list(saved) == ["Dancing Queen"])
+        let song = try #require((try object(await f.send("GET", "/api/favorites?singer=%20ana%20")))["favorites"] as? [[String: Any]]).first
+        #expect(song?["url"] as? String == "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        #expect(song?["durationSec"] as? Int == 230)
+
+        let noName = await f.send("POST", "/api/favorites", json: #"{"singer":" ","url":"https://youtu.be/dQw4w9WgXcQ","title":"x"}"#)
+        #expect(noName.status == 400)
+        #expect(try object(noName)["error"] as? String == "Type your name first")
+        #expect(await f.send("POST", "/api/favorites", json: #"{"singer":"Ana","url":"https://example.com","title":"x"}"#).status == 400)
+        #expect(await f.send("POST", "/api/favorites", json: #"{"singer":"Ana","url":"https://youtu.be/dQw4w9WgXcQ","title":" "}"#).status == 400)
+        #expect(await f.send("PATCH", "/api/favorites").status == 404)
+
+        let removed = await f.send("DELETE", "/api/favorites?singer=Ana&url=https%3A%2F%2Fyoutu.be%2FdQw4w9WgXcQ")
+        #expect(try list(removed) == [])
+    }
+
     @Test func reactions() async {
         let f = Fixture()
         #expect(await f.send("POST", "/api/react/clap").status == 204)

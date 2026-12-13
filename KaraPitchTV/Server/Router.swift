@@ -8,8 +8,8 @@ struct SessionView: Sendable {
 }
 
 /// Routes one request to the queue, the session and the bundled web UI, answering exactly as the
-/// Android app's Ktor server does. `POST /api/react/{reaction}` and
-/// `POST /api/skip` are TV-only.
+/// Android app's Ktor server does. `POST /api/react/{reaction}`,
+/// `POST /api/skip` and `/api/favorites` are TV-only.
 struct Router: Sendable {
     let store: QueueStore
     let session: @Sendable () async -> SessionView
@@ -21,6 +21,8 @@ struct Router: Sendable {
     var react: @Sendable (Reaction) async -> Void = { _ in }
     /// Skips the song with this entry id if it's the one playing; false if it isn't.
     var skip: @Sendable (_ id: String) async -> Bool = { _ in false }
+    /// Each singer's saved songs.
+    var favorites = FavoritesStore()
 
     func handle(_ request: HTTPRequest) async -> HTTPResponse {
         var response = await route(request)
@@ -60,6 +62,8 @@ struct Router: Sendable {
             return await store.move(id: api[1], to: body.index) ? HTTPResponse(status: 204) : notFound()
         case ("DELETE", 2) where api[0] == "queue":
             return await store.remove(id: api[1]) ? HTTPResponse(status: 204) : notFound()
+        case (_, 1) where api[0] == "favorites":
+            return await favorites(request)
         case ("POST", 1) where api[0] == "skip":
             guard let body = decode(SkipRequest.self, request) else { return badRequest() }
             return await skip(body.id) ? HTTPResponse(status: 204) : json(409, ErrorResponse(error: "That song isn't playing anymore"))
@@ -111,6 +115,28 @@ struct Router: Sendable {
         } catch {
             Logger.server.error("search failed for '\(query, privacy: .public)': \(String(describing: error), privacy: .public)")
             return json(502, ErrorResponse(error: "YouTube search failed"))
+        }
+    }
+
+    /// GET lists `?singer=`'s favorites, POST saves one, DELETE removes `?singer=&url=`. Each
+    /// answers with the singer's whole list.
+    private func favorites(_ request: HTTPRequest) async -> HTTPResponse {
+        switch request.method {
+        case "GET":
+            return json(200, FavoritesResponse(favorites: await favorites.songs(for: request.query["singer"] ?? "")))
+        case "POST":
+            guard let body = decode(FavoriteRequest.self, request) else { return badRequest() }
+            guard FavoritesStore.key(body.singer) != nil else { return json(400, ErrorResponse(error: "Type your name first")) }
+            guard let url = YouTubeURL.normalize(body.url) else { return json(400, ErrorResponse(error: "That isn't a YouTube video link")) }
+            let title = body.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { return badRequest() }
+            let song = SearchResult(url: url, title: String(title.prefix(200)), channel: body.channel, thumb: body.thumb, durationSec: body.durationSec ?? 0)
+            return json(200, FavoritesResponse(favorites: await favorites.add(song, for: body.singer)))
+        case "DELETE":
+            let url = request.query["url"].flatMap(YouTubeURL.normalize) ?? ""
+            return json(200, FavoritesResponse(favorites: await favorites.remove(url: url, for: request.query["singer"] ?? "")))
+        default:
+            return notFound()
         }
     }
 
