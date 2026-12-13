@@ -220,6 +220,17 @@ The same as Android §4.5:
   has a ♡ on each search result and on Now singing, and a "My favorites" button in the search
   card's heading that opens the list (titles only, no thumbnails) in a dialog. It follows the
   name in "Who's singing?".
+- **Blocked words:** words that keep videos out of every search, the TV's and the phone's, when
+  the title has them. Matched as whole words, ignoring case and accents ("live" hides "Song
+  (LIVE)" but not "Oliver"); filtered per YouTube page, so a batch still fetches extra pages to
+  fill up. Shared by everyone and kept on the TV (UserDefaults; at most 100 words of 40
+  characters). `GET /api/blocklist` lists them sorted, `POST /api/blocklist` with `{"term": …}`
+  adds one (400 when empty or too long, 409 when full), `DELETE /api/blocklist?term=` removes
+  one; each answers `{"terms": [...]}`. The phone has a square ⊘ button after Search that opens
+  them in a dialog with an Add box and a ✕ on each word; closing it after a change reruns the
+  search shown. TV search has the same ⊘ button right after Search: it opens a sheet with an
+  "Add a word" field (the tvOS keyboard) and the words as buttons; Select on one asks "Stop
+  blocking …?" first.
 - **Server:** a small HTTP/1.1 server written in the app on **Network.framework `NWListener`**
   (TCP, port 8080). It handles request parsing (request line, headers, `Content-Length` body),
   routing, JSON through `Codable`, static files and CORS preflight. Connections are short-lived,

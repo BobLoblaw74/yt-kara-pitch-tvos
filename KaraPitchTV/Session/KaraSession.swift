@@ -25,6 +25,8 @@ final class KaraSession {
     let store: QueueStore
     /// Singers' saved songs, kept between launches.
     let favorites = FavoritesStore.persisted()
+    /// Words that keep videos out of search results, kept between launches.
+    let blocklist = BlocklistStore.persisted()
     let player = KaraPlayer()
     let reactions = ReactionPlayer()
     private(set) var phase = Phase.idle
@@ -93,17 +95,14 @@ final class KaraSession {
         Router(
             store: store,
             session: { await self.apiView() },
-            search: { [api] query, addKaraoke, token in
-                let q = SearchService.buildQuery(query, addKaraoke: addKaraoke)
-                return try await SearchPager.batch(from: token) { token in
-                    let group = try await api.search(query: q, continuationToken: token, filter: .default)
-                    return (SearchService.songs(from: group.videos), group.nextPageToken)
-                }
+            search: { [api, blocklist] query, addKaraoke, token in
+                try await SearchPager.batch(from: token, fetch: Self.searchPages(query, addKaraoke: addKaraoke, api: api, blocklist: blocklist))
             },
             webFile: WebFiles.data,
             react: { reaction in await self.react(reaction) },
             skip: { id in await self.skipFromPhone(id: id) },
-            favorites: favorites
+            favorites: favorites,
+            blocklist: blocklist
         )
     }
 
@@ -142,10 +141,18 @@ final class KaraSession {
 
     /// A TV search that loads its results a batch at a time.
     func searchPager(_ query: String, addKaraoke: Bool) -> SearchPager {
+        SearchPager(fetch: Self.searchPages(query, addKaraoke: addKaraoke, api: api, blocklist: blocklist))
+    }
+
+    /// Fetches one YouTube page of a search, as songs, leaving out titles with blocked words. The
+    /// TV's and the phone's searches both go through here.
+    private nonisolated static func searchPages(
+        _ query: String, addKaraoke: Bool, api: InnerTubeAPI, blocklist: BlocklistStore
+    ) -> @Sendable (_ token: String?) async throws -> SearchPager.Page {
         let q = SearchService.buildQuery(query, addKaraoke: addKaraoke)
-        return SearchPager { [api] token in
+        return { token in
             let group = try await api.search(query: q, continuationToken: token, filter: .default)
-            return (SearchService.songs(from: group.videos), group.nextPageToken)
+            return (await blocklist.filter().apply(SearchService.songs(from: group.videos)), group.nextPageToken)
         }
     }
 

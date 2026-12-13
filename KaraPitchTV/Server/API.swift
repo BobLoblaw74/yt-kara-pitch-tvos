@@ -34,6 +34,15 @@ struct FavoritesResponse: Encodable {
     let favorites: [SearchResult]
 }
 
+struct BlockTermRequest: Decodable {
+    let term: String
+}
+
+/// The blocked words, sorted.
+struct BlocklistResponse: Encodable {
+    let terms: [String]
+}
+
 /// Skips the song playing, if it's still the one with this entry id.
 struct SkipRequest: Decodable {
     let id: String

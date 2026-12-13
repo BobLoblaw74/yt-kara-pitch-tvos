@@ -76,6 +76,7 @@
       <form id="searchForm" class="search-row" autocomplete="off">
         <input id="q" type="search" enterkeyhint="search" placeholder="Song or artist">
         <button type="submit" class="ghost">Search</button>
+        <button type="button" id="blockOpen" class="ghost block-open" aria-label="Blocked words" title="Blocked words">&#x2298;</button>
       </form>
       <div id="genres" class="genres" role="group" aria-label="Genres" hidden></div>
       <label class="check"><input id="karaoke" type="checkbox" checked> Add “karaoke” to the search</label>
@@ -171,6 +172,21 @@
       <button class="add-result">Add</button>
     </li>
   </template>
+
+  <dialog id="blockDialog" class="block-dialog" aria-labelledby="blockTitle">
+    <div class="fav-dialog-head">
+      <h2 id="blockTitle">Blocked words</h2>
+      <button type="button" id="blockClose" class="icon" aria-label="Close">✕</button>
+    </div>
+    <p class="dim small block-help">Search results with any of these words in the title are hidden, on the TV and on every phone.</p>
+    <form id="blockForm" class="block-row" autocomplete="off">
+      <input id="blockTerm" type="text" maxlength="40" enterkeyhint="done" placeholder="Word to block, like “live”" aria-label="Word to block">
+      <button type="submit" class="add-link">Add</button>
+    </form>
+    <p id="blockError" class="error block-error" hidden></p>
+    <p id="blockEmpty" class="dim small block-help" hidden>No blocked words yet.</p>
+    <ul id="blockList" class="block-list"></ul>
+  </dialog>
 
   <dialog id="skipDialog">
     <form method="dialog">

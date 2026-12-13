@@ -247,6 +247,20 @@ struct RouterTests {
         #expect(try list(removed) == [])
     }
 
+    @Test func blocklist() async throws {
+        let f = Fixture()
+        let terms = { (r: HTTPResponse) throws -> [String] in try #require(try self.object(r)["terms"] as? [String]) }
+        #expect(try terms(await f.send("GET", "/api/blocklist")) == [])
+        #expect(try terms(await f.send("POST", "/api/blocklist", json: #"{"term":" live "}"#)) == ["live"])
+        #expect(try terms(await f.send("POST", "/api/blocklist", json: #"{"term":"Cover"}"#)) == ["Cover", "live"])
+        let empty = await f.send("POST", "/api/blocklist", json: #"{"term":" "}"#)
+        #expect(empty.status == 400)
+        #expect(try object(empty)["error"] as? String == "Type a word to block")
+        #expect(await f.send("POST", "/api/blocklist", json: "{}").status == 400)
+        #expect(try terms(await f.send("DELETE", "/api/blocklist?term=LIVE")) == ["Cover"])
+        #expect(await f.send("PUT", "/api/blocklist").status == 404)
+    }
+
     @Test func reactions() async {
         let f = Fixture()
         #expect(await f.send("POST", "/api/react/clap").status == 204)

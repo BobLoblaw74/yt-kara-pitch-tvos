@@ -166,6 +166,18 @@ dialog::backdrop { background: rgba(5, 3, 10, .7); }
 .fav:disabled { opacity: .5; }
 .now-buttons { display: flex; gap: 8px; align-items: center; }
 .now-buttons .fav { width: 36px; height: 36px; font-size: 18px; }
+/* Blocked words: a square button after Search opens the list in a dialog. */
+.ghost.block-open { width: 48px; padding: 0; flex: none; font-size: 24px; line-height: 1; color: var(--dim); }
+.block-dialog { padding: 0; max-height: 82vh; display: none; flex-direction: column; }
+.block-dialog[open] { display: flex; }
+.block-help { margin: 0; padding: 0 20px 10px; }
+.block-row { display: flex; gap: 8px; padding: 0 14px 10px 20px; }
+.block-row input { flex: 1; min-width: 0; padding: 10px 12px; }
+.block-error { padding: 0 20px; }
+.block-list { list-style: none; margin: 0; padding: 0 14px 14px 20px; overflow-y: auto; }
+.block-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-weight: 700; }
+.block-list li span { min-width: 0; overflow-wrap: anywhere; }
+
 /* My favorites: a button in the search card's heading opens the list in a dialog. */
 .search-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: -6px 0 8px; }
 .search-head h2 { margin: 0; }

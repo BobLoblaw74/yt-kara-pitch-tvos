@@ -27,6 +27,7 @@ struct SearchView: View {
     @State private var pager: SearchPager?
     /// The next batch is loading, after reaching the bottom of the results.
     @State private var loadingMore = false
+    @State private var blockedWordsOpen = false
     @FocusState private var focus: Focus?
 
     var body: some View {
@@ -45,6 +46,11 @@ struct SearchView: View {
                     await session.addFromSearch(result, singer: singer, key: key)
                     picked = nil
                 }
+            }
+        }
+        .sheet(isPresented: $blockedWordsOpen) {
+            BlockedWordsSheet(blocklist: session.blocklist) {
+                if case .loaded = results { runSearch() }
             }
         }
         .onDisappear { searchTask?.cancel() }
@@ -72,6 +78,11 @@ struct SearchView: View {
                     if case .loaded = results { runSearch() }
                 }
                 Button("Search", action: runSearch)
+                // The blocked words, which keep videos out of the results.
+                Button { blockedWordsOpen = true } label: {
+                    Image(systemName: "nosign").font(.system(size: 36, weight: .semibold))
+                }
+                .accessibilityLabel("Blocked words")
             }
             genres
             content

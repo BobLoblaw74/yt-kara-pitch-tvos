@@ -357,6 +357,60 @@ $("nowFav").addEventListener("click", () => {
 
 loadFavorites();
 
+// ---------- blocked words ----------
+// Kept on the TV, which leaves matching videos out of every search, the TV's included.
+let blockChanged = false;
+
+function showBlocked(terms) {
+  $("blockEmpty").hidden = terms.length > 0;
+  $("blockList").replaceChildren(...terms.map((term) => {
+    const li = document.createElement("li");
+    const word = document.createElement("span");
+    word.textContent = term;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "icon remove";
+    remove.textContent = "✕";
+    remove.setAttribute("aria-label", `Stop blocking “${term}”`);
+    remove.onclick = () => editBlocked(() => api("DELETE", `/api/blocklist?term=${encodeURIComponent(term)}`));
+    li.append(word, remove);
+    return li;
+  }));
+}
+
+async function editBlocked(request) {
+  const err = $("blockError");
+  err.hidden = true;
+  try {
+    showBlocked((await request()).terms);
+    blockChanged = true;
+    return true;
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.hidden = false;
+    return false;
+  }
+}
+
+$("blockOpen").addEventListener("click", () => {
+  blockChanged = false;
+  $("blockError").hidden = true;
+  $("blockDialog").showModal();
+  editBlocked(() => api("GET", "/api/blocklist")).then(() => (blockChanged = false));
+});
+
+$("blockForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const term = $("blockTerm").value.trim();
+  if (!term) { $("blockTerm").focus(); return; }
+  if (await editBlocked(() => api("POST", "/api/blocklist", { term }))) $("blockTerm").value = "";
+});
+
+$("blockClose").addEventListener("click", () => $("blockDialog").close());
+$("blockDialog").addEventListener("click", (e) => { if (e.target === $("blockDialog")) $("blockDialog").close(); });
+// Shown results may now include blocked videos, or leave out ones no longer blocked.
+$("blockDialog").addEventListener("close", () => { if (blockChanged && search) runSearch(); });
+
 // ---------- render ----------
 function render() {
   const { nowPlaying, player, queue, phase, upNext } = state;

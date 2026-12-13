@@ -9,7 +9,7 @@ struct SessionView: Sendable {
 
 /// Routes one request to the queue, the session and the bundled web UI, answering exactly as the
 /// Android app's Ktor server does. `POST /api/react/{reaction}`,
-/// `POST /api/skip` and `/api/favorites` are TV-only.
+/// `POST /api/skip`, `/api/favorites` and `/api/blocklist` are TV-only.
 struct Router: Sendable {
     let store: QueueStore
     let session: @Sendable () async -> SessionView
@@ -23,6 +23,8 @@ struct Router: Sendable {
     var skip: @Sendable (_ id: String) async -> Bool = { _ in false }
     /// Each singer's saved songs.
     var favorites = FavoritesStore()
+    /// Words that keep videos out of search results; `search` applies them, this edits them.
+    var blocklist = BlocklistStore()
 
     func handle(_ request: HTTPRequest) async -> HTTPResponse {
         var response = await route(request)
@@ -62,6 +64,8 @@ struct Router: Sendable {
             return await store.move(id: api[1], to: body.index) ? HTTPResponse(status: 204) : notFound()
         case ("DELETE", 2) where api[0] == "queue":
             return await store.remove(id: api[1]) ? HTTPResponse(status: 204) : notFound()
+        case (_, 1) where api[0] == "blocklist":
+            return await blocklist(request)
         case (_, 1) where api[0] == "favorites":
             return await favorites(request)
         case ("POST", 1) where api[0] == "skip":
@@ -135,6 +139,26 @@ struct Router: Sendable {
         case "DELETE":
             let url = request.query["url"].flatMap(YouTubeURL.normalize) ?? ""
             return json(200, FavoritesResponse(favorites: await favorites.remove(url: url, for: request.query["singer"] ?? "")))
+        default:
+            return notFound()
+        }
+    }
+
+    /// GET lists the blocked words, POST `{"term"}` adds one, DELETE `?term=` removes one. Each
+    /// answers with the whole list.
+    private func blocklist(_ request: HTTPRequest) async -> HTTPResponse {
+        switch request.method {
+        case "GET":
+            return json(200, BlocklistResponse(terms: await blocklist.terms))
+        case "POST":
+            guard let body = decode(BlockTermRequest.self, request) else { return badRequest() }
+            do {
+                return json(200, BlocklistResponse(terms: try await blocklist.add(body.term)))
+            } catch {
+                return json(error == .full ? 409 : 400, ErrorResponse(error: error.description))
+            }
+        case "DELETE":
+            return json(200, BlocklistResponse(terms: await blocklist.remove(request.query["term"] ?? "")))
         default:
             return notFound()
         }
